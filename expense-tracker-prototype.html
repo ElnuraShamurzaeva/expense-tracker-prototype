@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Expense Tracker – Prototype</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root{
+      --bg:#082032;      /* page background */
+      --card:#2C394B;    /* card background */
+      --muted:#C9D6DF;   /* subtle text */
+      --text:#FFFFFF;    /* main text */
+      --input:#334756;   /* inputs / secondary */
+      --accent:#FF4C29;  /* buttons / highlights */
+      --border: rgba(255,255,255,.12);
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text)}
+    header{position:sticky;top:0;z-index:10;background:rgba(44,57,75,.9);backdrop-filter:blur(6px);border-bottom:1px solid var(--border)}
+    .wrap{max-width:1100px;margin:0 auto;padding:16px}
+    .nav{display:flex;gap:12px;align-items:center;justify-content:space-between}
+    .nav-left,.nav-right{display:flex;gap:12px;align-items:center}
+    a.navlink{padding:8px 12px;border-radius:10px;color:var(--text);text-decoration:none;border:1px solid transparent}
+    a.navlink.active, a.navlink:hover{border-color:var(--border);background:rgba(255,255,255,.06)}
+    .app{padding:24px}
+    .grid{display:grid;gap:16px}
+    @media(min-width:720px){.grid.cols-3{grid-template-columns:repeat(3,1fr)}.grid.cols-2{grid-template-columns:repeat(2,1fr)}}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px}
+    .title{font-weight:700;margin:0 0 8px}
+    .muted{color:var(--muted)}
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .btn{padding:10px 14px;border-radius:12px;border:1px solid var(--border);background:var(--accent);color:#081C24;cursor:pointer;font-weight:600}
+    .btn.secondary{background:transparent;color:var(--text)}
+    .btn.link{background:transparent;border-color:transparent;padding:0;color:var(--accent)}
+    input, select{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--input);color:var(--text)}
+    label{display:grid;gap:6px;font-size:14px}
+    form{display:grid;gap:12px}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:10px;border-bottom:1px solid var(--border);text-align:left}
+    .badge{padding:4px 8px;border-radius:999px;font-size:12px;border:1px solid var(--border)}
+    .hidden{display:none}
+    footer{color:var(--muted);padding:24px;text-align:center}
+    .pill{padding:2px 8px;border-radius:999px;border:1px solid var(--border);font-size:12px}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <div class="nav-left">
+        <strong>💸 Expense Tracker</strong>
+        <a class="navlink" data-route="#dashboard">Dashboard</a>
+        <a class="navlink" data-route="#expenses">Expenses</a>
+        <a class="navlink" data-route="#budgets">Budgets</a>
+        <a class="navlink" data-route="#categories">Categories</a>
+        <a class="navlink" data-route="#payments">Payment Methods</a>
+      </div>
+      <div class="nav-right">
+        <span id="userLabel" class="muted">Not signed in</span>
+        <a id="signinLink" class="navlink" data-route="#signin">Sign in</a>
+        <a id="signupLink" class="navlink" data-route="#signup">Sign up</a>
+        <button id="logoutBtn" class="btn secondary hidden">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap app">
+
+    <!-- DASHBOARD -->
+    <section id="view-dashboard" class="grid cols-3">
+      <div class="card">
+        <h3 class="title">This Month</h3>
+        <div class="muted" id="monthLabel"></div>
+        <div class="row" style="margin-top:10px; gap:16px">
+          <div>
+            <div class="muted">Total Spent</div>
+            <div id="totalSpent" style="font-size:28px;font-weight:700">–</div>
+          </div>
+          <div>
+            <div class="muted">Top Category</div>
+            <div id="topCategory" style="font-size:18px">–</div>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="grid-column: span 2">
+        <h3 class="title">Daily Spending</h3>
+        <canvas id="dailyChart" height="120"></canvas>
+      </div>
+    </section>
+
+    <!-- EXPENSES -->
+    <section id="view-expenses" class="hidden">
+      <div class="grid cols-2">
+        <div class="card">
+          <h3 class="title">Add / Edit Expense</h3>
+          <form id="expenseForm">
+            <input type="hidden" id="editingId" />
+            <label>Title
+              <input type="text" id="title" placeholder="e.g., Lunch" required />
+            </label>
+            <label>Amount (KGS)
+              <input type="number" step="0.01" min="0.01" id="amount" required />
+            </label>
+            <label>Date
+              <input type="date" id="date" required />
+            </label>
+            <label>Category
+              <select id="categorySelect" required></select>
+            </label>
+            <label>Payment Method
+              <select id="paymentSelect" required></select>
+            </label>
+            <div class="row">
+              <button class="btn" type="submit">Save</button>
+              <button class="btn secondary" type="reset" id="cancelEditBtn">Cancel</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- RIGHT: Filter + List -->
+        <div class="card">
+          <!-- Quick Filter ABOVE the list -->
+          <div class="row" id="filterBar" style="margin:0 0 12px 0">
+            <label style="min-width:180px">Filter
+             <div style="display: flex; align-items: center; gap: 10px;">
+              <select id="rangeSelect">
+                <option value="month">Past month</option>
+                <option value="week">Past week</option>
+                <option value="3m">Last 3 months</option>
+                <option value="custom">Custom range</option>
+              </select>
+            </label>
+            <label id="customFromWrap" class="hidden">From
+              <input type="date" id="fromDate" />
+            </label>
+            <label id="customToWrap" class="hidden">To
+              <input type="date" id="toDate" />
+            </label>
+            <button class="btn" id="applyFilterBtn">Apply</button> 
+           </div> 
+          </div>
+          
+          <h3 class="title">Expenses</h3>
+          <div class="muted" id="filterLabel"></div>
+          <table>
+            <thead><tr><th>Date</th><th>Title</th><th>Category</th><th>Payment</th><th>Amount</th><th></th></tr></thead>
+            <tbody id="expenseTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- BUDGETS -->
+    <section id="view-budgets" class="hidden">
+      <div class="grid cols-2">
+        <div class="card">
+          <h3 class="title">Set Category Budget (per month)</h3>
+          <form id="budgetForm">
+            <label>Month
+              <input type="month" id="budgetMonth" required />
+            </label>
+            <label>Category
+              <select id="budgetCategory" required></select>
+            </label>
+            <label>Limit (KGS)
+              <input type="number" step="0.01" min="0" id="budgetLimit" required />
+            </label>
+            <button class="btn" type="submit">Save</button>
+          </form>
+        </div>
+        <div class="card">
+          <h3 class="title">Budgets – Current Month</h3>
+          <div id="budgetList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CATEGORIES -->
+    <section id="view-categories" class="hidden">
+      <div class="grid cols-2">
+        <div class="card">
+          <h3 class="title">Add Category</h3>
+          <form id="categoryForm">
+            <label>Name
+              <input type="text" id="catName" required />
+            </label>
+            <button class="btn" type="submit">Add</button>
+          </form>
+        </div>
+        <div class="card">
+          <h3 class="title">Your Categories</h3>
+          <div id="categoryList" class="grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAYMENT METHODS -->
+    <section id="view-payments" class="hidden">
+      <div class="grid cols-2">
+        <div class="card">
+          <h3 class="title">Add Payment Method</h3>
+          <form id="paymentForm">
+            <label>Name
+              <input type="text" id="pmName" placeholder="e.g., Cash, Visa •1234" required />
+            </label>
+            <button class="btn" type="submit">Add</button>
+          </form>
+        </div>
+        <div class="card">
+          <h3 class="title">Your Payment Methods</h3>
+          <div id="paymentList" class="grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AUTH -->
+    <section id="view-signin" class="hidden">
+      <div class="grid cols-2">
+        <div class="card">
+          <h3 class="title">Sign in</h3>
+          <form id="signinForm">
+            <label>Email <input type="email" id="siEmail" required></label>
+            <label>Password <input type="password" id="siPass" required></label>
+            <button class="btn" type="submit">Sign in</button>
+          </form>
+        </div>
+        <div class="card">
+          <p class="muted">Prototype note: We generate a <strong>demo HS256 JWT</strong> in the browser. In production, the server issues & verifies tokens.</p>
+          <div>Token (debug): <span id="tokenPreview" class="pill"></span></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-signup" class="hidden">
+      <div class="grid cols-2">
+        <div class="card">
+          <h3 class="title">Sign up</h3>
+          <form id="signupForm">
+            <label>Full name <input type="text" id="suName" required></label>
+            <label>Email <input type="email" id="suEmail" required></label>
+            <label>Password <input type="password" id="suPass" minlength="6" required></label>
+            <button class="btn" type="submit">Create account</button>
+          </form>
+        </div>
+        <div class="card">
+          <p class="muted">Passwords are stored locally for the demo. In the real app: BCrypt + database.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer>Prototype UI — localStorage only. Use your Spring Boot backend for real security & data.</footer>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      // ----------------- Utils & constants -----------------
+      const $  = (s) => document.querySelector(s);
+      const $$ = (s) => Array.from(document.querySelectorAll(s));
+      const fmt = (n) => new Intl.NumberFormat(undefined,{maximumFractionDigits:2}).format(n);
+      const ym = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-01`;
+      const monthLabel = (d) => d.toLocaleString(undefined,{month:'long', year:'numeric'});
+      const todayStr = () => new Date().toISOString().slice(0,10);
+      const setText = (sel, text) => { const el = $(sel); if (el) el.textContent = text; };
+      const SECRET = 'demo-secret-prototype';
+      const LS_KEY = 'et_db_v3';
+
+      function rangeFromSelection(sel){
+        const now = new Date();
+        if(sel==='week') return { from: new Date(now.getFullYear(), now.getMonth(), now.getDate()-6), to: now };
+        if(sel==='month') return { from: new Date(now.getFullYear(), now.getMonth(), 1), to: now };
+        if(sel==='3m') return { from: new Date(now.getFullYear(), now.getMonth()-2, 1), to: now };
+        return null; // custom
+      }
+
+      // ----------------- JWT helpers -----------------
+      async function hmacSHA256(key, msg){
+        const enc = new TextEncoder();
+        const cryptoKey = await crypto.subtle.importKey('raw', enc.encode(key), {name:'HMAC', hash:'SHA-256'}, false, ['sign']);
+        const sig = await crypto.subtle.sign('HMAC', cryptoKey, enc.encode(msg));
+        let b64 = btoa(String.fromCharCode(...new Uint8Array(sig)));
+        return b64.replace(/=+$/,'').replace(/\+/g,'-').replace(/\//g,'_');
+      }
+      function b64url(s){
+        let b64 = btoa(unescape(encodeURIComponent(s)));
+        return b64.replace(/=+$/,'').replace(/\+/g,'-').replace(/\//g,'_');
+      }
+      async function signJWT(payload, secret){
+        const header = { alg:'HS256', typ:'JWT' };
+        const h = b64url(JSON.stringify(header));
+        const p = b64url(JSON.stringify(payload));
+        const sig = await hmacSHA256(secret, `${h}.${p}`);
+        return `${h}.${p}.${sig}`;
+      }
+
+      // ----------------- Local "DB" -----------------
+      const db = {
+        load(){
+          const raw = JSON.parse(localStorage.getItem(LS_KEY)||'{}');
+          return Object.assign({
+            users: [{id:1, email:'demo@local', fullName:'Demo User', password:'password'}],
+            current: { userId: null, token: null },
+            categories: [{id:1, userId:1, name:'Food'},{id:2, userId:1, name:'Transport'}],
+            paymentMethods: [{id:1, userId:1, name:'Cash'}],
+            expenses: [
+              {id:1, userId:1, title:'Lunch', categoryId:1, paymentMethodId:1, amount:350, occurredAt:new Date(Date.now()-86400000).toISOString()},
+              {id:2, userId:1, title:'Bus',   categoryId:2, paymentMethodId:1, amount:120, occurredAt:new Date(Date.now()-2*86400000).toISOString()}
+            ],
+            budgets: [ {id:1, userId:1, categoryId:1, month:ym(new Date()), limitAmount:8000} ]
+          }, raw);
+        },
+        save(state){ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+      };
+      let state = db.load();
+
+      // ----------------- Router & auth guard -----------------
+      const routes = ['#dashboard','#expenses','#budgets','#categories','#payments','#signin','#signup'];
+      function requireAuth(hash){
+        const protectedRoutes = new Set(['#dashboard','#expenses','#budgets','#categories','#payments']);
+        if (protectedRoutes.has(hash) && !state.current.token) return '#signin';
+        return hash;
+      }
+      function renderRoute(){
+        let hash = location.hash || '#dashboard';
+        hash = requireAuth(hash);
+        routes.forEach(r=>{
+          const el = $('#view-'+r.slice(1));
+          if (el) el.classList.toggle('hidden', r!==hash);
+        });
+        $$('.navlink').forEach(a=>a.classList.toggle('active', a.dataset.route===hash));
+        if(hash==='#dashboard') renderDashboard();
+        if(hash==='#expenses')  renderExpenses();
+        if(hash==='#budgets')   renderBudgets();
+        if(hash==='#categories')renderCategories();
+        if(hash==='#payments')  renderPayments();
+        if(hash==='#signin' || hash==='#signup') updateAuthUI();
+      }
+      window.addEventListener('hashchange', renderRoute);
+      $$('.navlink').forEach(a=>a.addEventListener('click', e=>{ e.preventDefault(); location.hash = a.dataset.route; }));
+
+      function currentUser(){ return state.users.find(u=>u.id===state.current.userId)||null; }
+      function updateAuthUI(){
+        const u = currentUser();
+        setText('#userLabel', u ? `${u.fullName} (${u.email})` : 'Not signed in');
+        $('#logoutBtn')?.classList.toggle('hidden', !u);
+        $('#signinLink')?.classList.toggle('hidden', !!u);
+        $('#signupLink')?.classList.toggle('hidden', !!u);
+        const tp = $('#tokenPreview'); if (tp) tp.textContent = state.current.token ? state.current.token.split('.').slice(0,2).join('.')+'...' : '';
+      }
+      $('#logoutBtn')?.addEventListener('click', ()=>{
+        state.current = {userId:null, token:null}; db.save(state); updateAuthUI(); location.hash='#signin';
+      });
+
+      // ----------------- Auth (Sign up / Sign in) -----------------
+      $('#signupForm')?.addEventListener('submit', async e=>{
+        e.preventDefault();
+        const fullName = $('#suName').value.trim();
+        const email = $('#suEmail').value.trim().toLowerCase();
+        const password = $('#suPass').value;
+        if (state.users.some(u=>u.email===email)){ alert('Email already registered'); return; }
+        const id = Date.now();
+        state.users.push({id, email, fullName, password});
+        // give new users sensible defaults
+        state.categories.push({id:Date.now()+1, userId:id, name:'Food'});
+        state.categories.push({id:Date.now()+2, userId:id, name:'Transport'});
+        state.paymentMethods.push({id:Date.now()+3, userId:id, name:'Cash'});
+        await issueTokenAndLogin(id, email);
+        db.save(state); updateAuthUI(); location.hash = '#dashboard';
+      });
+
+      $('#signinForm')?.addEventListener('submit', async e=>{
+        e.preventDefault();
+        const email = $('#siEmail').value.trim().toLowerCase();
+        const pass  = $('#siPass').value;
+        const u = state.users.find(u=>u.email===email && u.password===pass);
+        if(!u){ alert('Invalid credentials'); return; }
+        await issueTokenAndLogin(u.id, email);
+        db.save(state); updateAuthUI(); location.hash = '#dashboard';
+      });
+
+      async function issueTokenAndLogin(userId, email){
+        const now = Math.floor(Date.now()/1000);
+        const payload = { sub: String(userId), email, iat: now, exp: now + 3600 };
+        const token = await signJWT(payload, SECRET);
+        state.current = { userId, token };
+      }
+
+      // ----------------- Expenses (CRUD + Filters) -----------------
+      const filterState = { type: 'month', from: null, to: null };
+
+      function setDefaultDates(){
+        $('#date')?.setAttribute('value', todayStr());
+        $('#fromDate')?.setAttribute('value', todayStr());
+        $('#toDate')?.setAttribute('value', todayStr());
+      }
+
+      function renderExpenses(){
+        const uId = state.current.userId;
+        const catSel = $('#categorySelect');
+        const pmSel  = $('#paymentSelect');
+        if (catSel) catSel.innerHTML = state.categories.filter(c=>c.userId===uId).map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
+        if (pmSel)  pmSel.innerHTML  = state.paymentMethods.filter(p=>p.userId===uId).map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
+        setDefaultDates();
+
+        const range = $('#rangeSelect'); if (range) range.value = filterState.type;
+        $('#customFromWrap')?.classList.toggle('hidden', filterState.type!=='custom');
+        $('#customToWrap')?.classList.toggle('hidden', filterState.type!=='custom');
+        if(filterState.from) $('#fromDate')?.setAttribute('value', filterState.from.toISOString().slice(0,10));
+        if(filterState.to)   $('#toDate')?.setAttribute('value',   filterState.to.toISOString().slice(0,10));
+        setText('#filterLabel', labelForFilter());
+
+        const rows = getFilteredExpenses();
+        const tb = $('#expenseTable'); if (!tb) return;
+        tb.innerHTML = rows.map(e=>{
+          const c = state.categories.find(x=>x.id===e.categoryId)?.name||'-';
+          const p = state.paymentMethods.find(x=>x.id===e.paymentMethodId)?.name||'-';
+          return `<tr>
+            <td>${new Date(e.occurredAt).toISOString().slice(0,10)}</td>
+            <td>${escapeHtml(e.title)}</td>
+            <td>${c}</td>
+            <td>${p}</td>
+            <td><span class="badge">${fmt(e.amount)} KGS</span></td>
+            <td>
+              <button class="btn link" data-edit="${e.id}">Edit</button>
+              <button class="btn link" data-del="${e.id}">Delete</button>
+            </td>
+          </tr>`;
+        }).join('') || '<tr><td colspan="6" class="muted">No expenses yet.</td></tr>';
+
+        tb.querySelectorAll('button[data-del]').forEach(btn=>btn.addEventListener('click',()=>{
+          const id = +btn.dataset.del;
+          state.expenses = state.expenses.filter(x=>!(x.id===id && x.userId===uId));
+          db.save(state); renderExpenses(); renderDashboard(); renderBudgets();
+        }));
+        tb.querySelectorAll('button[data-edit]').forEach(btn=>btn.addEventListener('click',()=>{
+          const id = +btn.dataset.edit;
+          const e = state.expenses.find(x=>x.id===id && x.userId===uId);
+          if(!e) return;
+          $('#editingId').value = String(e.id);
+          $('#title').value     = e.title;
+          $('#amount').value    = e.amount;
+          $('#date').value      = new Date(e.occurredAt).toISOString().slice(0,10);
+          $('#categorySelect').value = String(e.categoryId);
+          $('#paymentSelect').value  = String(e.paymentMethodId);
+          location.hash = '#expenses';
+        }));
+      }
+
+      function getFilteredExpenses(){
+        const uId = state.current.userId;
+        let from, to;
+        if(filterState.type==='custom'){
+          const f = $('#fromDate')?.value, t = $('#toDate')?.value;
+          if(!f || !t) return [];
+          from = new Date(f + 'T00:00:00'); to = new Date(t + 'T23:59:59');
+        }else{
+          const r = rangeFromSelection(filterState.type); from = r.from; to = r.to;
+        }
+        return state.expenses
+          .filter(e=>e.userId===uId)
+          .filter(e=>{ const d=new Date(e.occurredAt); return d>=from && d<=to; })
+          .sort((a,b)=>new Date(b.occurredAt)-new Date(a.occurredAt));
+      }
+
+      function labelForFilter(){
+        if(filterState.type==='week')  return 'Filtered: past week';
+        if(filterState.type==='month') return 'Filtered: past month';
+        if(filterState.type==='3m')    return 'Filtered: last 3 months';
+        if(filterState.type==='custom')return `Filtered: ${$('#fromDate')?.value} → ${$('#toDate')?.value}`;
+        return '';
+      }
+
+      $('#rangeSelect')?.addEventListener('change', e=>{
+        filterState.type = e.target.value;
+        const show = filterState.type==='custom';
+        $('#customFromWrap')?.classList.toggle('hidden', !show);
+        $('#customToWrap')?.classList.toggle('hidden', !show);
+      });
+
+      $('#applyFilterBtn')?.addEventListener('click', ()=>{
+        if(filterState.type==='custom'){
+          const f = $('#fromDate')?.value, t = $('#toDate')?.value;
+          if(!f || !t){ alert('Choose both From and To'); return; }
+          filterState.from = new Date(f+'T00:00:00');
+          filterState.to   = new Date(t+'T23:59:59');
+        }
+        renderExpenses();
+      });
+
+      $('#expenseForm')?.addEventListener('submit', e=>{
+        e.preventDefault();
+        const uId = state.current.userId;
+        const editingId = $('#editingId').value ? +$('#editingId').value : null;
+        const model = {
+          title: $('#title').value.trim(),
+          amount: parseFloat($('#amount').value||'0'),
+          occurredAt: new Date($('#date').value+'T12:00:00').toISOString(),
+          categoryId: +$('#categorySelect').value,
+          paymentMethodId: +$('#paymentSelect').value,
+        };
+        if(!model.title || !model.amount){ alert('Title and amount are required'); return; }
+        if(editingId){
+          const ex = state.expenses.find(x=>x.id===editingId && x.userId===uId);
+          if(!ex) return;
+          Object.assign(ex, model);
+        }else{
+          state.expenses.push({ id: Date.now(), userId: uId, ...model });
+        }
+        db.save(state);
+        $('#expenseForm').reset(); $('#editingId').value=''; $('#date').value = todayStr();
+        renderExpenses(); renderDashboard(); renderBudgets();
+      });
+
+      $('#cancelEditBtn')?.addEventListener('click', e=>{
+        e.preventDefault();
+        $('#expenseForm').reset(); $('#editingId').value=''; $('#date').value = todayStr();
+      });
+
+      // ----------------- Budgets -----------------
+      function sumByCategoryForMonth(d, uId){
+        const from = new Date(d.getFullYear(), d.getMonth(), 1);
+        const to   = new Date(d.getFullYear(), d.getMonth()+1, 0);
+        const sums = {};
+        state.expenses.filter(e=>e.userId===uId).forEach(e=>{
+          const dt=new Date(e.occurredAt); if(dt>=from&&dt<=to){ sums[e.categoryId]=(sums[e.categoryId]||0)+e.amount; }
+        });
+        return sums;
+      }
+
+      function renderBudgets(){
+        const uId = state.current.userId;
+        $('#budgetMonth').value = new Date().toISOString().slice(0,7);
+        $('#budgetCategory').innerHTML = state.categories.filter(c=>c.userId===uId).map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
+        const container = $('#budgetList');
+        const monthKey = ym(new Date());
+        const monthBudgets = state.budgets.filter(b=>b.userId===uId && b.month===monthKey);
+        const sums = sumByCategoryForMonth(new Date(), uId);
+        container.innerHTML = monthBudgets.map(b=>{
+          const cat = state.categories.find(c=>c.id===b.categoryId);
+          const spent = sums[b.categoryId]||0; const pct = b.limitAmount>0 ? Math.min(100, Math.round((spent/b.limitAmount)*100)) : 0;
+          return `<div class="card" style="padding:12px;margin-bottom:8px">
+            <div class="row" style="justify-content:space-between">
+              <div><strong>${cat?.name||'Category'}</strong> <span class="muted">(${fmt(spent)} / ${fmt(b.limitAmount)} KGS)</span></div>
+              <div class="badge">${Math.max(0,100-pct)}% left</div>
+            </div>
+            <div style="height:10px;background:rgba(255,255,255,.08);border-radius:999px;margin-top:8px">
+              <div style="height:10px;width:${pct}%;background:var(--accent);border-radius:999px"></div>
+            </div>
+          </div>`;
+        }).join('') || '<p class="muted">No budgets for this month yet.</p>';
+      }
+
+      $('#budgetForm')?.addEventListener('submit', e=>{
+        e.preventDefault();
+        const uId = state.current.userId;
+        const b = { id: Date.now(), userId: uId, categoryId:+$('#budgetCategory').value, month: $('#budgetMonth').value+'-01', limitAmount: parseFloat($('#budgetLimit').value||'0') };
+        state.budgets = state.budgets.filter(x=> !(x.userId===uId && x.categoryId===b.categoryId && x.month===b.month));
+        state.budgets.push(b); db.save(state); renderBudgets();
+        $('#budgetForm').reset();
+      });
+
+      // ----------------- Categories -----------------
+      function renderCategories(){
+        const uId = state.current.userId;
+        const list = $('#categoryList');
+        list.innerHTML = state.categories.filter(c=>c.userId===uId).map(c=>`
+          <div class="card row" style="justify-content:space-between">
+            <strong>${escapeHtml(c.name)}</strong>
+            <button class="btn link" data-delc="${c.id}">Delete</button>
+          </div>`).join('') || '<p class="muted">No categories yet.</p>';
+        list.querySelectorAll('button[data-delc]').forEach(btn=>btn.addEventListener('click',()=>{
+          const id=+btn.dataset.delc; state.categories = state.categories.filter(c=>!(c.id===id && c.userId===uId)); db.save(state); renderCategories(); renderExpenses(); renderBudgets();
+        }));
+      }
+      $('#categoryForm')?.addEventListener('submit', e=>{
+        e.preventDefault();
+        const uId = state.current.userId;
+        state.categories.push({id:Date.now(), userId:uId, name:$('#catName').value.trim()});
+        db.save(state); $('#categoryForm').reset(); renderCategories(); renderExpenses(); renderBudgets();
+      });
+
+      // ----------------- Payment Methods -----------------
+      function renderPayments(){
+        const uId = state.current.userId;
+        const list = $('#paymentList');
+        list.innerHTML = state.paymentMethods.filter(p=>p.userId===uId).map(p=>`
+          <div class="card row" style="justify-content:space-between">
+            <strong>${escapeHtml(p.name)}</strong>
+            <button class="btn link" data-delp="${p.id}">Delete</button>
+          </div>`).join('') || '<p class="muted">No payment methods yet.</p>';
+        list.querySelectorAll('button[data-delp]').forEach(btn=>btn.addEventListener('click',()=>{
+          const id=+btn.dataset.delp; state.paymentMethods = state.paymentMethods.filter(p=>!(p.id===id && p.userId===uId)); db.save(state); renderPayments(); renderExpenses();
+        }));
+      }
+      $('#paymentForm')?.addEventListener('submit', e=>{
+        e.preventDefault();
+        const uId = state.current.userId;
+        state.paymentMethods.push({id:Date.now(), userId:uId, name:$('#pmName').value.trim()});
+        db.save(state); $('#paymentForm').reset(); renderPayments(); renderExpenses();
+      });
+
+      // ----------------- Dashboard -----------------
+      let chart;
+      function renderDashboard(){
+        const uId = state.current.userId;
+        setText('#monthLabel', monthLabel(new Date()));
+        const from = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+        const to   = new Date(new Date().getFullYear(), new Date().getMonth()+1, 0);
+        const monthItems = state.expenses.filter(e=>e.userId===uId).filter(e=>{ const d=new Date(e.occurredAt); return d>=from && d<=to; });
+        const total = monthItems.reduce((s,e)=>s+e.amount,0);
+        setText('#totalSpent', `${fmt(total)} KGS`);
+        const sums = {}; monthItems.forEach(e=>sums[e.categoryId]=(sums[e.categoryId]||0)+e.amount);
+        const top = Object.entries(sums).sort((a,b)=>b[1]-a[1])[0];
+        setText('#topCategory', top ? `${state.categories.find(c=>c.id==top[0])?.name} (${fmt(top[1])})` : '—');
+        const days = Array.from({length: new Date(to.getFullYear(), to.getMonth()+1,0).getDate()}, (_,i)=>i+1);
+        const daily = days.map(day=> monthItems.filter(e=> new Date(e.occurredAt).getDate()===day).reduce((s,e)=>s+e.amount,0) );
+        const ctx = $('#dailyChart'); if(!ctx) return;
+        if(chart) chart.destroy();
+        chart = new Chart(ctx, { type:'line', data:{ labels: days.map(String), datasets:[{label:'Spent', data:daily, borderColor: '#FF4C29'}] }});
+      }
+
+      // ----------------- Misc -----------------
+      function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c])); }
+
+      // ----------------- Init -----------------
+      updateAuthUI();
+      if(!location.hash) location.hash = '#signin';
+      renderRoute();
+    });
+  </script>
+</body>
+</html>
